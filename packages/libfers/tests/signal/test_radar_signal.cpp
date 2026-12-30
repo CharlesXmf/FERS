@@ -354,13 +354,52 @@ TEST_CASE("Signal render responds to fractional delay", "[signal][radar]")
 	const auto data = signal.render(points, size, 0.25);
 
 	const auto& interp = interp::InterpFilter::getInstance();
-	const auto filter = interp.getFilter(0.75);
+	const auto filter = interp.getFilter(0.25);
 	const auto expected = expectedConstantRender(filter, 1.0, 0.0);
 
 	const unsigned sample_index = filter_length;
 	REQUIRE(sample_index < data.size());
 	REQUIRE_THAT(data[sample_index].real(), WithinAbs(expected.real(), 1e-6));
 	REQUIRE_THAT(data[sample_index].imag(), WithinAbs(expected.imag(), 1e-6));
+}
+
+TEST_CASE("Signal render applies fractional receive-window offset with the correct sign", "[signal][radar]")
+{
+	ParamGuard const guard;
+	params::setOversampleRatio(1);
+
+	constexpr int sample_count = 32;
+	constexpr int impulse = 16;
+	const int half_length = static_cast<int>(params::renderFilterLength() / 2);
+	const std::vector<interp::InterpPoint> points = {{1.0, 0.0, 0.0, 0.0}};
+
+	std::vector<ComplexType> input(sample_count);
+	input[static_cast<std::size_t>(impulse)] = {1.0, 0.0};
+	fers_signal::Signal signal;
+	signal.load(input, sample_count, 1.0);
+
+	// 0.30 matches the receive-window repro: a late window must advance the echo.
+	// 1.0 confirms an exact-sample offset uses the same direction as an integer window shift.
+	for (const RealType window_offset : {0.30, 1.0, -0.30})
+	{
+		const int shift = static_cast<int>(std::floor(window_offset));
+		const auto filter = interp::InterpFilter::getInstance().getFilter(window_offset - shift);
+
+		unsigned size = 0;
+		const auto data = signal.render(points, size, window_offset);
+
+		REQUIRE(size == sample_count);
+		for (int i = 0; i < sample_count; ++i)
+		{
+			CAPTURE(window_offset, i);
+			const int tap = impulse - i - shift;
+			const RealType expected = tap >= -half_length && tap < half_length
+				? filter[static_cast<std::size_t>(tap + half_length)]
+				: 0.0;
+			REQUIRE_THAT(data[static_cast<std::size_t>(i)].real(), WithinAbs(expected, 1e-12));
+			REQUIRE_THAT(data[static_cast<std::size_t>(i)].imag(), WithinAbs(0.0, 1e-12));
+		}
+	}
 }
 
 TEST_CASE("Signal render keeps pulse boundary samples under delay", "[signal][radar]")
@@ -381,8 +420,8 @@ TEST_CASE("Signal render keeps pulse boundary samples under delay", "[signal][ra
 
 		for (const RealType delay : {-1.75, -0.25, 0.25, 1.75})
 		{
-			const int shift = static_cast<int>(std::floor(-delay));
-			const auto filter = interp::InterpFilter::getInstance().getFilter(-delay - shift);
+			const int shift = static_cast<int>(std::floor(delay));
+			const auto filter = interp::InterpFilter::getInstance().getFilter(delay - shift);
 
 			unsigned size = 0;
 			const auto data = signal.render(points, size, delay);

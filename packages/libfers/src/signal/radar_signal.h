@@ -132,7 +132,8 @@ namespace fers_signal
 		 * @param next Iterator pointing to the next interpolation point.
 		 * @param sampleTime Current sample time.
 		 * @param idelay Integer delay value.
-		 * @param fracWinDelay Fractional window delay to apply.
+		 * @param fracWinDelay Fractional receive-window offset in samples (actual start minus
+		 *        rounded start). Subtracted from path delay so a late window advances the echo.
 		 * @return A tuple containing amplitude, phase, fractional delay, and sample unwrap index.
 		 */
 		[[nodiscard]] std::tuple<double, double, double, int>

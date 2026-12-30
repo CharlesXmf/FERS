@@ -480,7 +480,9 @@ namespace fers_signal
 
 		const RealType amplitude = std::lerp(std::sqrt(iter->power), std::sqrt(next->power), bw);
 		const RealType phase = std::lerp(iter->phase, next->phase, bw);
-		RealType fdelay = -(std::lerp(iter->delay, next->delay, bw) * _rate - idelay + fracWinDelay);
+		// fracWinDelay is actual window start minus rounded start, in samples. A late window
+		// (positive offset) is the opposite of extra path delay, so subtract it here.
+		RealType fdelay = -(std::lerp(iter->delay, next->delay, bw) * _rate - idelay - fracWinDelay);
 
 		const int i_sample_unwrap = static_cast<int>(std::floor(fdelay));
 		fdelay -= i_sample_unwrap;

@@ -16,6 +16,7 @@ Legacy `libfers` history remains in `packages/libfers/CHANGELOG.md`.
 
 ### Fixed
 
+- Subtract the fractional receive-window offset so a late window advances the echo instead of delaying it.
 - Apply XML random seeds before constructing stochastic models and retain generated seeds for replay.
 - Preserve the accepted world, parameters, and master generator after rejected JSON replacements.
 - Retain pulse boundary samples when propagation delay shifts the interpolation window.
